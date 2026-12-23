@@ -64,7 +64,7 @@ export default function MMDBot() {
       if (res.status === 401) return window.location.replace("/login");
       if (!res.ok) throw new Error(`History returned ${res.status}`);
       const data = await res.json();
-      setConversations(data || []);
+      setConversations(Array.isArray(data) ? data : []);
     } catch (e) {
       console.error("Failed to fetch conversations", e);
     }
