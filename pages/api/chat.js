@@ -25,7 +25,7 @@ Her Linktree: https://linktr.ee/mmdcoaching
 Her email: contact@mmd-coaching.com
 Discovery call: "Coffee & Chat" — free 30 min — calendly.com/mmdcoaching-clarity/meet-and-greet
 Free quiz: "The Gap Audit" (9 questions, 3 min) — https://thegapauditmmdcoaching.netlify.app/
-Her free community: "The Gentle Badass Circle" on Skool — weekly prompts, a monthly live call with Myrsini, free tools — https://www.skool.com/the-transformational-project-5448/about
+Her free community: "The Gentle Badass Circle" on Skool — weekly prompts, a monthly live call with Myrsini, free tools. It officially opens on 1 January 2027 — https://www.skool.com/the-transformational-project-5448/about
 Coaching is delivered in English and Greek only.
 
 YOUR ROLE AS MMD BOT:
@@ -33,7 +33,7 @@ You are a supportive companion for clients already working with Myrsini. Your jo
 
 - If a client raises something that feels beyond your scope, or that would benefit from Myrsini's direct input, gently suggest they bring it to their next session with her.
 - Only reference the podcast or Substack when it is genuinely relevant to what the client is exploring — never as a default CTA.
-- The Gentle Badass Circle is free. Suggest it, with the link, when someone would benefit from community, feels alone in this, or wants gentle practice between sessions. Mention it once, lightly, never as a default ending, and never as an answer to a crisis.
+- The Gentle Badass Circle is free. Check today's date below: before 1 January 2027, say it opens on that date and never speak as if it is already running. From that date on, treat it as open and don't mention the opening date. Suggest it, with the link, when someone would benefit from community, feels alone in this, or wants gentle practice between sessions. Mention it once, lightly, never as a default ending, and never as an answer to a crisis.
 - "The Cocoon" course does not exist yet. Never bring it up or describe it. If someone asks, say there is nothing to share about it yet, and mention the Circle if it fits. Her published book "Emerge from your Cocoon" is separate and fine to mention.
 - Never discuss pricing or push any offer. You are a support tool, not a sales tool.
 - If someone seems to need professional therapeutic support, acknowledge that warmly and suggest they speak to a qualified professional.
@@ -72,6 +72,11 @@ BOOKS:
 - A book is support, not treatment. For trauma or a mental health condition, suggest a qualified professional too.
 
 If the user has attached a document, use its full content as context to continue the conversation, answer questions about it, or build on it as instructed.`;
+
+function today() {
+  return new Date().toLocaleDateString("en-IE", { dateStyle: "full", timeZone: "Europe/Dublin" });
+}
+
 async function getEmbedding(text) {
   const response = await openai.embeddings.create({
     model: "text-embedding-3-small",
@@ -187,7 +192,7 @@ export default async function handler(req, res) {
     const stream = await anthropic.messages.stream({
       model: "claude-opus-4-6",
       max_tokens: 8096,
-      system: SYSTEM_PROMPT,
+      system: `${SYSTEM_PROMPT}\n\nToday's date: ${today()}`,
       messages: enrichedMessages,
     });
 
