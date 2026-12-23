@@ -1,5 +1,12 @@
 import { useState, useRef, useEffect } from "react";
 import Head from "next/head";
+import { isClientSite, isSignedIn } from "@/lib/auth";
+
+export async function getServerSideProps({ req }) {
+  if (isClientSite(req)) return { redirect: { destination: "/client", permanent: false } };
+  if (!isSignedIn(req)) return { redirect: { destination: "/login", permanent: false } };
+  return { props: {} };
+}
 
 const ROLES = [
   { id: "coach", label: "Coach Support", icon: "🧭" },
@@ -54,6 +61,8 @@ export default function MMDBot() {
   const fetchConversations = async () => {
     try {
       const res = await fetch("/api/conversations");
+      if (res.status === 401) return window.location.replace("/login");
+      if (!res.ok) throw new Error(`History returned ${res.status}`);
       const data = await res.json();
       setConversations(data || []);
     } catch (e) {
@@ -76,6 +85,7 @@ export default function MMDBot() {
           messages: newMessages,
         }),
       });
+      if (!res.ok) throw new Error(`Saving returned ${res.status}`);
       const data = await res.json();
       if (!currentConvoId) setCurrentConvoId(data.id);
       fetchConversations();
@@ -88,6 +98,11 @@ export default function MMDBot() {
     setMessages(convo.messages);
     setCurrentConvoId(convo.id);
     setHistoryOpen(false);
+  };
+
+  const signOut = async () => {
+    await fetch("/api/login", { method: "DELETE" });
+    window.location.replace("/login");
   };
 
   const startNewConversation = () => {
@@ -157,6 +172,8 @@ export default function MMDBot() {
           attachedFile: fileToSend,
         }),
       });
+
+      if (!response.ok) throw new Error(`Chat returned ${response.status}`);
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -281,6 +298,7 @@ export default function MMDBot() {
 
           <div style={{ padding: "14px 16px", background: "#eaf6f1", borderTop: "1px solid #e0f0ec", fontSize: "11px", color: "#52a5ac", fontStyle: "italic", textAlign: "center", fontWeight: "500" }}>
             Do no harm. Take no shit. 🦋
+            <button onClick={signOut} style={{ display: "block", margin: "8px auto 0", background: "none", border: "none", color: "#2f747a", fontSize: "11px", textDecoration: "underline", cursor: "pointer" }}>Sign out</button>
           </div>
         </div>
       )}

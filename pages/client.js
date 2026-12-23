@@ -44,6 +44,13 @@ export default function MMDBotClient() {
         }),
       });
 
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        const content = response.status < 500 && data.error ? data.error : "Something went wrong. Please try again.";
+        setMessages((prev) => [...prev, { role: "assistant", content }]);
+        return;
+      }
+
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let fullText = "";

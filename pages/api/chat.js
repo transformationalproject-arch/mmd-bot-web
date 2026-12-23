@@ -1,6 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { Pinecone } from "@pinecone-database/pinecone";
 import OpenAI from "openai";
+import { isClientSite, isSignedIn } from "@/lib/auth";
+import { allowClientMessage, CLIENT_LIMITS } from "@/lib/limits";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
@@ -89,12 +91,54 @@ function buildContext(results) {
   return context;
 }
 
+const CLIENT_TONES = ["Warm & Supportive", "Bold & Direct", "Gentle & Reflective", "Motivational"];
+
+function isValidChat(messages) {
+  return (
+    Array.isArray(messages) &&
+    messages.length > 0 &&
+    messages.every((m) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string") &&
+    messages[messages.length - 1].role === "user" &&
+    messages[messages.length - 1].content.trim() !== ""
+  );
+}
+
+// Keeps the most recent part of a long chat, starting from a user message.
+function recentHistory(messages) {
+  const kept = [];
+  let length = 0;
+  for (const { role, content } of messages.slice(-CLIENT_LIMITS.historyMessages).reverse()) {
+    length += content.length;
+    if (length > CLIENT_LIMITS.historyLength) break;
+    if (content.trim()) kept.unshift({ role, content });
+  }
+  while (kept[0].role !== "user") kept.shift();
+  return kept;
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const { messages, role, tone, attachedFile } = req.body;
+  let { messages, role, tone, attachedFile } = req.body || {};
+  if (!isValidChat(messages)) {
+    return res.status(400).json({ error: "Something went wrong with that message. Please try again." });
+  }
+
+  // Without the passcode, a visitor gets the client bot and its limits.
+  if (isClientSite(req) || !isSignedIn(req)) {
+    if (messages[messages.length - 1].content.length > CLIENT_LIMITS.messageLength) {
+      return res.status(400).json({ error: "That message is a little too long for me. Could you share it in smaller parts?" });
+    }
+    if (!allowClientMessage(req)) {
+      return res.status(429).json({ error: "We've covered a lot today, so I need a short pause. Please come back a little later. If something can't wait, you can reach Myrsini at contact@mmd-coaching.com 🦋" });
+    }
+    messages = recentHistory(messages);
+    role = "Coach Support";
+    tone = CLIENT_TONES.includes(tone) ? tone : CLIENT_TONES[0];
+    attachedFile = null;
+  }
 
   try {
     const lastMessage = messages[messages.length - 1].content;
