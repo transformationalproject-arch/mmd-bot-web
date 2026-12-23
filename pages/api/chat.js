@@ -71,14 +71,19 @@ async function getEmbedding(text) {
   return response.data[0].embedding;
 }
 
-async function searchKnowledgeBase(query) {
+// Clients only ever get material tagged audience: "client" when it was loaded.
+// Anything without that tag (paid course, planning, books) stays out of reach.
+async function searchKnowledgeBase(query, clientOnly) {
   const embedding = await getEmbedding(query);
   const results = await index.query({
     vector: embedding,
     topK: 5,
     includeMetadata: true,
+    ...(clientOnly && { filter: { audience: { $eq: "client" } } }),
   });
-  return results.matches;
+  return clientOnly
+    ? results.matches.filter((match) => match.metadata?.audience === "client")
+    : results.matches;
 }
 
 function buildContext(results) {
@@ -127,7 +132,8 @@ export default async function handler(req, res) {
   }
 
   // Without the passcode, a visitor gets the client bot and its limits.
-  if (isClientSite(req) || !isSignedIn(req)) {
+  const isClient = isClientSite(req) || !isSignedIn(req);
+  if (isClient) {
     if (messages[messages.length - 1].content.length > CLIENT_LIMITS.messageLength) {
       return res.status(400).json({ error: "That message is a little too long for me. Could you share it in smaller parts?" });
     }
@@ -142,7 +148,7 @@ export default async function handler(req, res) {
 
   try {
     const lastMessage = messages[messages.length - 1].content;
-    const results = await searchKnowledgeBase(lastMessage);
+    const results = await searchKnowledgeBase(lastMessage, isClient);
     const context = buildContext(results);
 
     const enrichedMessages = messages.map((msg, i) => {
