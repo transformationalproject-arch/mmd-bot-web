@@ -173,11 +173,16 @@ export default function MMDBot() {
         }),
       });
 
-      if (!response.ok) throw new Error(`Chat returned ${response.status}`);
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        setMessages((prev) => [...prev, { role: "assistant", content: data.error || "Something went wrong. Please try again." }]);
+        return;
+      }
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let fullText = "";
+      let streamError = "";
 
       while (true) {
         const { done, value } = await reader.read();
@@ -192,10 +197,14 @@ export default function MMDBot() {
                 fullText += data.text;
                 setStreamingText(fullText);
               }
+              if (data.error) streamError = data.error;
             } catch {}
           }
         }
       }
+
+      if (streamError) fullText = (fullText ? fullText + "\n\n" : "") + streamError;
+      if (!fullText.trim()) fullText = "Something went wrong. Please try again.";
 
       const finalMessages = [...newMessages, { role: "assistant", content: fullText }];
       setMessages(finalMessages);

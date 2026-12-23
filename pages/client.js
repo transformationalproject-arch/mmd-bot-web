@@ -54,6 +54,7 @@ export default function MMDBotClient() {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let fullText = "";
+      let streamError = "";
 
       while (true) {
         const { done, value } = await reader.read();
@@ -68,10 +69,14 @@ export default function MMDBotClient() {
                 fullText += data.text;
                 setStreamingText(fullText);
               }
+              if (data.error) streamError = data.error;
             } catch {}
           }
         }
       }
+
+      if (streamError) fullText = (fullText ? fullText + "\n\n" : "") + streamError;
+      if (!fullText.trim()) fullText = "Something went wrong. Please try again.";
 
       setMessages((prev) => [...prev, { role: "assistant", content: fullText }]);
       setStreamingText("");

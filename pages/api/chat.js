@@ -193,6 +193,19 @@ export default async function handler(req, res) {
     res.end();
   } catch (error) {
     console.error("Error:", error);
-    res.status(500).json({ error: error.message });
+    const reason = String(error?.message || "");
+    const outOfCredit = /credit balance|billing/i.test(reason);
+    const friendly = isClient
+      ? "I'm having a little trouble right now. Please try again in a few minutes."
+      : outOfCredit
+        ? "I can't answer right now because the Anthropic credit balance looks empty. Top it up at console.anthropic.com and try again."
+        : "Something went wrong on my side. Please try again. If it keeps happening, check the Vercel function logs.";
+    if (res.headersSent) {
+      // The answer already started streaming, so send the problem as part of the stream.
+      res.write(`data: ${JSON.stringify({ error: friendly })}\n\n`);
+      res.end();
+    } else {
+      res.status(500).json({ error: friendly });
+    }
   }
 }
